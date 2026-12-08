@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>DocumentExtractionController</members>
+        <members>DocumentExtractionControllerTest</members>
+        <members>StoredInvoiceViewerController</members>
+        <members>StoredInvoiceViewerControllerTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>invoiceDataViewer</members>
+        <members>invoiceUploader</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>GOEM_SSA_Payment_Request__c.invoice__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>PDF_Document_Detail_Extraction</members>
+        <name>GenAiPromptTemplate</name>
+    </types>
+    <version>65.0</version>
+</Package>

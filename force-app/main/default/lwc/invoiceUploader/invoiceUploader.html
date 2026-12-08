@@ -1,0 +1,235 @@
+<template>
+    <lightning-card title="Invoice Document Validator" icon-name="doctype:pdf">
+        <div class="idv-wrap">
+
+            <template if:false={showResults}>
+                <lightning-file-upload
+                    label="Upload Document (Invoice)"
+                    name="fileUploader"
+                    accept=".pdf, .png, .jpg"
+                    onuploadfinished={handleUploadFinished}
+                ></lightning-file-upload>
+            </template>
+
+            <template if:true={isLoading}>
+                <div class="slds-is-relative" style="height: 60px;">
+                    <lightning-spinner alternative-text="Extracting Data" size="small"></lightning-spinner>
+                </div>
+            </template>
+
+            <template if:true={showResults}>
+
+                <!-- ACCURACY RING + STATUS BANNER -->
+                <div class="idv-top">
+                    <div class="idv-ring" style={accuracyStyle}>
+                        <div class="idv-ring-inner">
+                            <span class="idv-ring-value">{accuracyPercentage}%</span>
+                            <span class="idv-ring-label">ACCURACY</span>
+                        </div>
+                    </div>
+
+                    <div class="idv-status">
+                        <lightning-icon icon-name="utility:success" variant="success" size="x-small"></lightning-icon>
+                        <div>
+                            <p class="idv-status-title">Extraction &amp; Validation Complete</p>
+                            <p class="idv-status-desc">AI has successfully extracted the document values and checked them against the expected Salesforce records.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 1: PURCHASE ORDER -->
+                <div class="idv-section">
+                    <div class="idv-section-header">
+                        <span class="idv-section-title slds-truncate" title="Purchase Order Details">Purchase Order Copy</span>
+                        <template if:true={poHasMismatch}>
+                            <span class="idv-badge idv-badge-error">Action Required</span>
+                        </template>
+                        <template if:false={poHasMismatch}>
+                            <span class="idv-badge idv-badge-success">Verified</span>
+                        </template>
+                    </div>
+
+                    <template if:true={isPOMissing}>
+                        <div class="slds-m-vertical_small slds-p-around_small" style="background-color: #f3f3f3; border-radius: 4px; border: 1px dashed #c9c9c9;">
+                            <p class="slds-m-bottom_x-small" style="color: #b3241c; font-weight: bold;">
+                                <lightning-icon icon-name="utility:upload" size="xx-small" variant="error" class="slds-m-right_xx-small"></lightning-icon>
+                                Purchase Order Missing from Initial Upload
+                            </p>
+                            <lightning-file-upload
+                                label="Upload PO Copy (Links to SSA Request)"
+                                name="poUploader"
+                                accept=".pdf, .png, .jpg"
+                                onuploadfinished={handlePOUploadFinished}
+                            ></lightning-file-upload>
+                        </div>
+                    </template>
+
+                    <template if:true={poDocumentId}>
+                        <div class="slds-m-vertical_small slds-text-align_right">
+                            <lightning-button 
+                                label="Discard Uploaded PO" 
+                                icon-name="utility:delete" 
+                                variant="destructive"
+                                title="Delete only the PO copy you uploaded. The invoice stays and the PO section goes back to missing." 
+                                onclick={handleDiscardPO}>
+                            </lightning-button>
+                        </div>
+                    </template>
+
+                    <template if:true={poHasMismatch}>
+                        <div class="idv-alert">
+                            <lightning-icon icon-name="utility:warning" size="xx-small"></lightning-icon>
+                            <p><strong>Action Required:</strong> {poAlertMessage}</p>
+                        </div>
+                    </template>
+
+                    <table class="idv-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" style="width: 35%;">FIELD</th>
+                                <th scope="col" style="width: 45%;">DOCUMENT VALUE</th>
+                                <th scope="col" style="width: 20%; text-align: center;">STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={poFields} for:item="row">
+                                <tr key={row.fieldName}>
+                                    <td class="idv-field-name">{row.fieldName}</td>
+                                    <td>
+                                        <span class={row.valueClass}>{row.docValue}</span>
+                                    </td>
+                                    <td class="idv-status-cell">
+                                        <lightning-icon
+                                            icon-name={row.iconName}
+                                            variant={row.iconVariant}
+                                            size="x-small"
+                                            alternative-text={row.statusText}
+                                            title={row.statusText}>
+                                        </lightning-icon>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- SECTION 2: COST SHEET -->
+                <div class="idv-section">
+                    <div class="idv-section-header">
+                        <span class="idv-section-title slds-truncate" title="Cost Sheet Details">Cost Sheet</span>
+                        <template if:true={costHasMismatch}>
+                            <span class="idv-badge idv-badge-error">Action Required</span>
+                        </template>
+                        <template if:false={costHasMismatch}>
+                            <span class="idv-badge idv-badge-success">Verified</span>
+                        </template>
+                    </div>
+
+                    <template if:true={costHasMismatch}>
+                        <div class="idv-alert">
+                            <lightning-icon icon-name="utility:warning" size="xx-small"></lightning-icon>
+                            <p><strong>Action Required:</strong> {costAlertMessage}</p>
+                        </div>
+                    </template>
+
+                    <table class="idv-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" style="width: 35%;">FIELD</th>
+                                <th scope="col" style="width: 45%;">DOCUMENT VALUE</th>
+                                <th scope="col" style="width: 20%; text-align: center;">STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={costFields} for:item="row">
+                                <tr key={row.fieldName}>
+                                    <td class="idv-field-name">{row.fieldName}</td>
+                                    <td>
+                                        <span class={row.valueClass}>{row.docValue}</span>
+                                    </td>
+                                    <td class="idv-status-cell">
+                                        <lightning-icon
+                                            icon-name={row.iconName}
+                                            variant={row.iconVariant}
+                                            size="x-small"
+                                            alternative-text={row.statusText}
+                                            title={row.statusText}>
+                                        </lightning-icon>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- SECTION 3: PAYMENT REQUEST / INVOICE -->
+                <div class="idv-section">
+                    <div class="idv-section-header">
+                        <span class="idv-section-title slds-truncate" title="Payment Request Details">Payment Request / Invoice</span>
+                        <template if:true={invHasMismatch}>
+                            <span class="idv-badge idv-badge-error">Action Required</span>
+                        </template>
+                        <template if:false={invHasMismatch}>
+                            <span class="idv-badge idv-badge-success">Verified</span>
+                        </template>
+                    </div>
+
+                    <template if:true={invHasMismatch}>
+                        <div class="idv-alert">
+                            <lightning-icon icon-name="utility:warning" size="xx-small"></lightning-icon>
+                            <p><strong>Action Required:</strong> {invAlertMessage}</p>
+                        </div>
+                    </template>
+
+                    <table class="idv-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" style="width: 35%;">FIELD</th>
+                                <th scope="col" style="width: 45%;">DOCUMENT VALUE</th>
+                                <th scope="col" style="width: 20%; text-align: center;">STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={invFields} for:item="row">
+                                <tr key={row.fieldName}>
+                                    <td class="idv-field-name">{row.fieldName}</td>
+                                    <td>
+                                        <span class={row.valueClass}>{row.docValue}</span>
+                                    </td>
+                                    <td class="idv-status-cell">
+                                        <lightning-icon
+                                            icon-name={row.iconName}
+                                            variant={row.iconVariant}
+                                            size="x-small"
+                                            alternative-text={row.statusText}
+                                            title={row.statusText}>
+                                        </lightning-icon>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="idv-actions">
+                    <!-- NEW: only shown when a PO copy was uploaded in this session -->
+                    <template if:true={poDocumentId}>
+                        <lightning-button
+                            label="Discard Invoice &amp; Keep PO"
+                            variant="brand"
+                            title="Delete only the invoice, keep the uploaded PO copy, and upload the invoice again"
+                            onclick={handleDiscardInvoiceKeepPO}
+                            class="slds-m-right_small">
+                        </lightning-button>
+                    </template>
+                    <lightning-button label="Discard Documents" title="Delete the invoice and any PO copy uploaded in this session" variant="destructive" onclick={handleDelete} class="slds-m-right_small"></lightning-button>
+                    <!-- Wrapper span shows the tooltip when button is disabled -->
+                    <span title={keepButtonTooltip} style="display: inline-block;">
+                        <lightning-button label="Accept & Keep" variant="success" onclick={handleKeep} disabled={isKeepDisabled}></lightning-button>
+                    </span>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>
